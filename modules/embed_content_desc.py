@@ -38,6 +38,22 @@ class TransientError(Exception):
     pass
 
 
+def prompt_for_directory(label: str, default: Optional[str] = None) -> str:
+    """Prompt the user for a directory path, with an optional default.
+    Returns the entered path or the default if input is empty.
+    """
+    prompt = f"Enter {label}"
+    if default:
+        prompt += f" [default: {default}]"
+    prompt += ": "
+    try:
+        value = input(prompt).strip()
+    except EOFError:
+        # In case of non-interactive environment, fall back to default
+        value = ""
+    return value or (default or "")
+
+
 @retry(reraise=True,
        stop=stop_after_attempt(5),
        wait=wait_exponential(multiplier=1, min=1, max=10),
@@ -78,7 +94,12 @@ def build_embedding_input(payload: Dict[str, Any]) -> str:
     return safe_join_text([title, category, tagline, author, description])
 
 
-def process_file(gclient: genai.Client, path: str, force: bool = False) -> Optional[Tuple[str, bool]]:
+def process_file(
+    gclient: genai.Client,
+    path: str,
+    outdir: str,
+    force: bool = False,
+) -> Optional[Tuple[str, bool]]:
     try:
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -104,49 +125,66 @@ def process_file(gclient: genai.Client, path: str, force: bool = False) -> Optio
         "vector": vector,
     }
 
+    # Write to output directory using same filename, avoiding overwrite of input
+    out_path = os.path.join(outdir, os.path.basename(path))
     try:
-        with open(path, "w", encoding="utf-8") as f:
+        with open(out_path, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False)
     except Exception as e:
-        print(f"Failed to write {path}: {e}", file=sys.stderr)
+        print(f"Failed to write {out_path}: {e}", file=sys.stderr)
         return None
 
     # Return (path, updated=True) to indicate we wrote embedding
-    return (path, True)
+    return (out_path, True)
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description=(
-            "Read JSON files from a directory (default: ./embeddings_copy), "
+            "Read JSON files from an input directory, "
             "generate Gemini embeddings using the same logic as embed_summaries.py, "
-            "and write the 'embedding' field back into each JSON file."
+            "and write the updated JSONs with an 'embedding' field into an output directory (no overwrite)."
         )
     )
     parser.add_argument("--indir", default="embeddings_copy", help="Input directory containing JSON files")
     parser.add_argument("--one", dest="one_id", default=None, help="Process only a single file id (without .json)")
     parser.add_argument("--force", action="store_true", help="Overwrite existing 'embedding' field if present")
+    parser.add_argument("--outdir", default=None, help="Output directory to save JSON files with embeddings")
 
     args = parser.parse_args(argv)
 
     load_env()
     gclient = get_gemini_client()
 
-    if not os.path.isdir(args.indir):
-        print(f"Input directory not found: {args.indir}", file=sys.stderr)
+    # Prompt interactively for input and output directories.
+    # Provide sensible defaults based on repo layout.
+    default_in = args.indir or "embeddings"
+    default_out = args.outdir or "embeddings_content_desc"
+    indir = prompt_for_directory("input folder containing JSON files", default_in)
+    outdir = prompt_for_directory("output folder to save processed JSON files", default_out)
+
+    if not indir:
+        print("No input directory provided.", file=sys.stderr)
         return 1
+    if not os.path.isdir(indir):
+        print(f"Input directory not found: {indir}", file=sys.stderr)
+        return 1
+    if not outdir:
+        print("No output directory provided.", file=sys.stderr)
+        return 1
+    os.makedirs(outdir, exist_ok=True)
 
     targets: List[str] = []
     if args.one_id:
-        one_path = os.path.join(args.indir, f"{args.one_id}.json")
+        one_path = os.path.join(indir, f"{args.one_id}.json")
         if not os.path.exists(one_path):
             print(f"File not found: {one_path}", file=sys.stderr)
             return 1
         targets = [one_path]
     else:
-        for name in os.listdir(args.indir):
+        for name in os.listdir(indir):
             if name.endswith(".json"):
-                targets.append(os.path.join(args.indir, name))
+                targets.append(os.path.join(indir, name))
 
     if not targets:
         print("No JSON files found to process.")
@@ -157,7 +195,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     failures = 0
 
     for p in targets:
-        res = process_file(gclient, p, force=args.force)
+        res = process_file(gclient, p, outdir, force=args.force)
         if res is None:
             failures += 1
             continue
@@ -167,7 +205,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"Wrote {path}")
         else:
             skipped += 1
-            print(f"Skipped (embedding exists): {path}")
+            print(f"Skipped (embedding exists): {p}")
 
     print(f"Done. processed={processed} skipped={skipped} failures={failures}")
     return 0 if failures == 0 else 1
