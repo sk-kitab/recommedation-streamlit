@@ -11,9 +11,9 @@ API_KEY = "AIzaSyBRpwUO7Y5aLqHUUBMWijdZx2SShFYEaUo"
 # API Endpoint for gemini-2.5-flash
 API_URL = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key={API_KEY}"
 
-# Input and Output Directories
-INPUT_DIR = "database/summary_text_copy"
-OUTPUT_DIR = "database/semantic_desc"
+# Default Input and Output Directories (used as interactive defaults)
+DEFAULT_INPUT_DIR = "database/summary_text"
+DEFAULT_OUTPUT_DIR = "database/semantic_desc"
 
 # The powerful system prompt we designed
 SYSTEM_PROMPT = """
@@ -127,21 +127,66 @@ def generate_description(content_text):
     return None
 
 
+def prompt_directory(prompt_label, default=None, must_exist=False):
+    """
+    Prompt the user for a directory path.
+    - If the user presses Enter, use the provided default.
+    - When must_exist=True, keep prompting until an existing directory is provided.
+    - Expands '~' and environment variables.
+    """
+    while True:
+        try:
+            user_input = input(f"{prompt_label} [{default}]: ").strip()
+        except EOFError:
+            # In case stdin is not interactive, fall back to default
+            user_input = ""
+
+        path = user_input or default
+        if not path:
+            print("   [Error] Please enter a valid path.")
+            continue
+
+        # Normalize the path
+        path = os.path.expanduser(os.path.expandvars(path))
+
+        if must_exist:
+            if os.path.isdir(path):
+                return path
+            else:
+                print(f"   [Error] Directory does not exist: {path}")
+                continue
+        else:
+            return path
+
+
 def main():
     """
     Main function to loop through files and process them.
     """
-    print(f"Starting content processing...")
-    print(f"Input folder:  {INPUT_DIR}")
-    print(f"Output folder: {OUTPUT_DIR}")
-    
+    print("Starting content processing...")
+
+    # Ask user for input/output folders interactively
+    input_dir = prompt_directory(
+        "Enter input folder path containing .txt files",
+        default=DEFAULT_INPUT_DIR,
+        must_exist=True,
+    )
+    output_dir = prompt_directory(
+        "Enter output folder path to save semantic descriptions",
+        default=DEFAULT_OUTPUT_DIR,
+        must_exist=False,
+    )
+
+    print(f"Input folder:  {input_dir}")
+    print(f"Output folder: {output_dir}")
+
     # Ensure the output directory exists
-    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    os.makedirs(output_dir, exist_ok=True)
     
     try:
-        filenames = os.listdir(INPUT_DIR)
+        filenames = os.listdir(input_dir)
     except FileNotFoundError:
-        print(f"[ERROR] Input directory not found: {INPUT_DIR}")
+        print(f"[ERROR] Input directory not found: {input_dir}")
         print("Please create the directory and add your .txt files.")
         return
 
@@ -155,8 +200,8 @@ def main():
         if not filename.endswith('.txt'):
             continue
             
-        input_path = os.path.join(INPUT_DIR, filename)
-        output_path = os.path.join(OUTPUT_DIR, filename)
+        input_path = os.path.join(input_dir, filename)
+        output_path = os.path.join(output_dir, filename)
 
         # --- Checkpointing ---
         # Skip if the output file already exists
