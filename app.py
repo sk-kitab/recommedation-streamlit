@@ -11,6 +11,7 @@ import logging
 from pathlib import Path
 from typing import Optional
 
+from modules.env_utils import require_env
 from modules.query_builder import build_search_query
 from modules.search_service import search_bytes, search_summaries
 
@@ -152,11 +153,11 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # Supabase configuration
-SUPABASE_URL = "https://kijxqpprmvywetklzhbg.supabase.co"
-SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtpanhxcHBybXZ5d2V0a2x6aGJnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg4Njk4NjMsImV4cCI6MjA3NDQ0NTg2M30.d6eKlbz3s3KaqbMbxYceUBUFep3VehNZKEOe0ayPF2I"
+SUPABASE_URL = require_env("SUPABASE_URL")
+SUPABASE_KEY = require_env("SUPABASE_ANON_KEY")
 
 # Google Genai configuration
-GENAI_API_KEY = "AIzaSyCKgK59CFtxfmmQm-92p7mvxiX_qumgrb8"
+GENAI_API_KEY = require_env("GOOGLE_API_KEY")
 
 # Relevance scoring configuration
 # Toggle scoring/ranking, fallback score when missing data, and debug metrics rendering

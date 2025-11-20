@@ -1,7 +1,9 @@
 from google import genai
 from google.genai import types
 
-client = genai.Client(api_key="AIzaSyBRpwUO7Y5aLqHUUBMWijdZx2SShFYEaUo")
+from modules.env_utils import require_env
+
+client = genai.Client(api_key=require_env("GOOGLE_API_KEY"))
 
 result = client.models.embed_content(
         model="gemini-embedding-001",

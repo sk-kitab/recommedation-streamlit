@@ -3,13 +3,18 @@ import requests
 import json
 import time
 
+from modules.env_utils import require_env
+
 # --- Configuration ---
 
-# API Key - leave as an empty string. The environment will provide it.
-API_KEY = "AIzaSyBRpwUO7Y5aLqHUUBMWijdZx2SShFYEaUo"
+# API Key pulled from environment
+API_KEY = require_env("GOOGLE_API_KEY")
 
 # API Endpoint for gemini-2.5-flash
-API_URL = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key={API_KEY}"
+API_URL = (
+    "https://generativelanguage.googleapis.com/v1beta/models/"
+    f"gemini-2.5-flash-preview-09-2025:generateContent?key={API_KEY}"
+)
 
 # Default Input and Output Directories (used as interactive defaults)
 DEFAULT_INPUT_DIR = "database/summary_text"

@@ -3,9 +3,11 @@ import os
 from pathlib import Path
 from supabase import create_client, Client
 
+from modules.env_utils import require_env
+
 # Supabase connection
-SUPABASE_URL = "https://ziifsmeagbyyjsnmxwns.supabase.co"
-SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InppaWZzbWVhZ2J5eWpzbm14d25zIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTU3ODQ0NjIsImV4cCI6MjA3MTM2MDQ2Mn0.86SwhbQRHmiK8wwL0tNqPHPcVyKmYcXRmCoD-U7qQLo"
+SUPABASE_URL = require_env("SUPABASE_LEGACY_URL")
+SUPABASE_KEY = require_env("SUPABASE_LEGACY_SERVICE_KEY")
 
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
