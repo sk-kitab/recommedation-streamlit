@@ -10,10 +10,32 @@ import csv
 import logging
 from pathlib import Path
 from typing import Optional
+from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 from modules.env_utils import require_env
 from modules.query_builder import build_search_query
 from modules.search_service import search_bytes, search_summaries
+
+
+def build_resized_supabase_image_url(
+    url: str, width: int = 500, height: int = 600
+) -> str:
+    """
+    Convert a Supabase public object URL into the render endpoint
+    so we can request resized images on the fly.
+    """
+    if not url or "/storage/v1/object/" not in url:
+        return url
+
+    parsed = urlparse(url)
+    path = parsed.path.replace("/storage/v1/object/", "/storage/v1/render/image/", 1)
+
+    query_params = parse_qs(parsed.query, keep_blank_values=True)
+    query_params["width"] = [str(width)]
+    query_params["height"] = [str(height)]
+
+    new_query = urlencode(query_params, doseq=True)
+    return urlunparse(parsed._replace(path=path, query=new_query))
 
 # Page configuration
 st.set_page_config(
@@ -566,6 +588,8 @@ def render_recommendation_cards(
     button_label: str = "",
     button_callback=None,
     empty_message: str = "",
+    image_width: int = 500,
+    image_height: int = 700,
 ):
     """Render recommendation cards in a horizontal layout."""
     if not results:
@@ -575,20 +599,22 @@ def render_recommendation_cards(
 
     anchor_id = f"{key_prefix}_scroll_anchor"
     container_block = st.container()
+    gap_rem = 0.75
+    column_width = 320 if key_prefix.startswith("bytes") else 360
     container_block.markdown(
         f"""
         <style>
         #{anchor_id} + div[data-testid="stHorizontalBlock"] {{
             display: flex;
-            gap: 1.25rem;
+            gap: {gap_rem}rem;
             overflow-x: auto;
             padding: 0.35rem 0 0.9rem;
             align-items: stretch;
         }}
         #{anchor_id} + div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {{
-            flex: 0 0 360px;
-            min-width: 360px;
-            max-width: 360px;
+            flex: 0 0 {column_width}px;
+            min-width: {column_width}px;
+            max-width: {column_width}px;
         }}
         #{anchor_id} + div[data-testid="stHorizontalBlock"] > div[data-testid="column"] button {{
             width: 100%;
@@ -640,7 +666,10 @@ def render_recommendation_cards(
             st.markdown("<div class='card-inner'>", unsafe_allow_html=True)
             if cover_page:
                 try:
-                    st.image(cover_page, use_container_width=True)
+                    resized_cover = build_resized_supabase_image_url(
+                        cover_page, width=image_width, height=image_height
+                    )
+                    st.image(resized_cover, width="stretch")
                 except Exception:  # pylint: disable=broad-except
                     st.markdown(
                         '<div style="background-color: #F8F4FF; padding: 1.2rem; border-radius: 8px; '
@@ -1231,6 +1260,8 @@ def show_results():
         button_label="🔍 Find Similar Bytes",
         button_callback=handle_similar_bytes_click,
         empty_message="No byte-sized recommendations available.",
+        image_width=700,
+        image_height=450,
     )
 
     st.markdown("<br>", unsafe_allow_html=True)
@@ -1338,6 +1369,8 @@ def show_similar_bytes():
         button_label="🔍 Find Similar",
         button_callback=handle_nested_similar_bytes_click,
         empty_message="No similar bytes found.",
+        image_width=700,
+        image_height=450,
     )
 
     st.markdown("<br>", unsafe_allow_html=True)
