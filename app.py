@@ -154,7 +154,7 @@ st.markdown("""
 
 # Supabase configuration
 SUPABASE_URL = require_env("SUPABASE_URL")
-SUPABASE_KEY = require_env("SUPABASE_ANON_KEY")
+SUPABASE_KEY = require_env("SUPABASE_SERVICE_KEY")
 
 # Google Genai configuration
 GENAI_API_KEY = require_env("GOOGLE_API_KEY")
